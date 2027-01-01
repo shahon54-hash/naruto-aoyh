@@ -20,9 +20,9 @@ app.get('/api/health', (req, res) => {
 });
 
 // Panel DB Sync API (used by public/index.html)
-app.get('/api/db', (req, res) => {
+app.get('/api/db', async (req, res) => {
   try {
-    const state = getPanelState();
+    const state = await getPanelState();
     res.json(state);
   } catch (err) {
     console.error('GET /api/db error:', err);
@@ -30,13 +30,13 @@ app.get('/api/db', (req, res) => {
   }
 });
 
-app.put('/api/db', (req, res) => {
+app.put('/api/db', async (req, res) => {
   try {
     const body = req.body;
     if (!body || typeof body !== 'object') {
       return res.status(400).json({ error: 'Invalid JSON payload' });
     }
-    const saved = savePanelState(body);
+    const saved = await savePanelState(body);
     res.json({ ok: true, accounts: saved.accounts.length, apps: saved.apps.length });
   } catch (err) {
     console.error('PUT /api/db error:', err);
@@ -56,10 +56,10 @@ function isExpired(expiresAt) {
 }
 
 // Client SDK Auth API (C#, C++, Python, Lua, JS, VB.NET)
-app.post('/api/auth', (req, res) => {
+app.post('/api/auth', async (req, res) => {
   try {
     const { type, name, ownerid, ver, sessionid, username, pass, key, hwid } = req.body || {};
-    const state = getPanelState();
+    const state = await getPanelState();
 
     const findApp = () => state.apps.find(
       a => a.name === name && a.ownerid === ownerid
@@ -74,7 +74,7 @@ app.post('/api/auth', (req, res) => {
         return res.json({ success: false, message: `Invalid version. Expected ${targetApp.version}.` });
       }
       const sid = crypto.randomBytes(16).toString('hex');
-      createSession(targetApp.id, sid);
+      await createSession(targetApp.id, sid);
       return res.json({ success: true, message: 'Initialized', sessionid: sid });
     }
 
@@ -84,7 +84,7 @@ app.post('/api/auth', (req, res) => {
       return res.json({ success: false, message: 'Application not found.' });
     }
     if (sessionid) {
-      const sess = getSession(sessionid);
+      const sess = await getSession(sessionid);
       if (!sess || sess.app_id !== targetApp.id) {
         return res.json({ success: false, message: 'Invalid or expired session.' });
       }
@@ -114,7 +114,7 @@ app.post('/api/auth', (req, res) => {
         }
         if (!user.hwid && clientHwid) {
           user.hwid = clientHwid;
-          savePanelState(state);
+          await savePanelState(state);
         }
       }
       return res.json({
@@ -167,7 +167,7 @@ app.post('/api/auth', (req, res) => {
       lic.usedByList = usedByList;
       lic.usedBy = usedByList.join(', ');
       lic.status = (maxUsers > 0 && usedByList.length >= maxUsers) ? 'used' : 'active';
-      savePanelState(state);
+      await savePanelState(state);
 
       return res.json({
         success: true,
@@ -197,7 +197,7 @@ app.post('/api/auth', (req, res) => {
         return res.json({ success: false, message: 'Invalid credentials or secret.' });
       }
       user.hwid = null;
-      savePanelState(state);
+      await savePanelState(state);
       return res.json({ success: true, message: 'HWID reset successfully.' });
     }
 
